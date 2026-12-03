@@ -3010,6 +3010,7 @@ GameWindow *GameWindowManager::gogoGadgetTextEntry( GameWindow *parent,
 	data->layoutTextLeft = 0;
 	data->layoutTextWidth = 0;
 	data->layoutClearButton = FALSE;
+	data->selectAnchor = -1;
 #endif
 
 	// set the max for the text lengths
