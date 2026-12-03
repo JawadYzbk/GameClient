@@ -54,6 +54,10 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/IMEManager.h"
+#if defined(GENONLINE)
+#include "GameClient/GenOnlineTextEntryEdit.h"
+#include "GameClient/Mouse.h"
+#endif
 
 // DEFINES ////////////////////////////////////////////////////////////////////
 
@@ -130,28 +134,43 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 					}
 				}
 
+#if defined(GENONLINE)
+				// GenOnline @feature jawadyzbk 03/12/2026 The character goes in at the caret instead of at the end of the text.
+				GenOnlineTextEntryInsertChar( window, ch );
+#else
 				if( e->charPos < e->maxTextLen-1 )
 				{
 						e->text->appendChar( ch );
 						e->sText->appendChar( L'*' );
 						e->charPos++;
-#if defined(GENONLINE)
-						e->completionHint->setText( UnicodeString::TheEmptyString );
-#endif
 						TheWindowManager->winSendSystemMsg( window->winGetOwner(),
 																						GEM_UPDATE_TEXT,
 																						(WindowMsgData)window,
 																						0 );
 				}
+#endif
 			}
 			break;
 		}
 		// ------------------------------------------------------------------------
 		case GWM_CHAR:
+#if defined(GENONLINE)
+			// GenOnline @feature jawadyzbk 03/12/2026 The caret keys take Ctrl for the word jumps while every other combination stays with the menu.
+			if ( BitIsSet( mData2, KEY_STATE_DOWN ) && BitIsSet( mData2, KEY_STATE_ALT | KEY_STATE_CONTROL ) )
+			{
+				const Bool caretKey = mData1 == KEY_LEFT || mData1 == KEY_RIGHT || mData1 == KEY_HOME ||
+															mData1 == KEY_END || mData1 == KEY_BACKSPACE || mData1 == KEY_DEL;
+				if ( BitIsSet( mData2, KEY_STATE_ALT ) || caretKey == FALSE )
+				{
+					return MSG_IGNORED;
+				}
+			}
+#else
 			if ( BitIsSet( mData2, KEY_STATE_DOWN ) && BitIsSet( mData2, KEY_STATE_ALT | KEY_STATE_CONTROL ) )
 			{
 				return MSG_IGNORED; // text extries shouldn't care about CTRL+* or ALT+*
 			}
+#endif
 
 			switch( mData1 )
 			{
@@ -201,8 +220,10 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 #endif
 				case KEY_PGUP:
 				case KEY_PGDN:
+#if !defined(GENONLINE)
 				case KEY_HOME:
 				case KEY_END:
+#endif
 				case KEY_F1:
 				case KEY_F2:
 				case KEY_F3:
@@ -216,8 +237,23 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 				case KEY_F11:
 				case KEY_F12:
 				case KEY_CAPS:
+#if !defined(GENONLINE)
 				case KEY_DEL:
+#endif
 					return MSG_IGNORED;
+
+#if defined(GENONLINE)
+				// GenOnline @feature jawadyzbk 03/12/2026 Home, End and Delete work on the caret and only reach the menu when the field is empty.
+				case KEY_HOME:
+				case KEY_END:
+				case KEY_DEL:
+
+					if( GenOnlineTextEntryKey( window, mData1, mData2 ) )
+					{
+						break;
+					}
+					return MSG_IGNORED;
+#endif
 
 				// --------------------------------------------------------------------
 #if defined(GENONLINE)
@@ -225,7 +261,8 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 
 					if( e->completionEnabled )
 					{
-						if( BitIsSet( mData2, KEY_STATE_DOWN ) )
+						// The completion replaces the whole text, so it only runs while the caret sits after the last character.
+						if( BitIsSet( mData2, KEY_STATE_DOWN ) && GenOnlineTextEntryCaretAtEnd( window ) )
 						{
 							TheWindowManager->winSendSystemMsg( window->winGetOwner(),
 																									GEM_TAB_COMPLETE,
@@ -238,8 +275,8 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 
 #endif
 				case KEY_DOWN:
-				case KEY_RIGHT:
 #if !defined(GENONLINE)
+				case KEY_RIGHT:
 				case KEY_TAB:
 #endif
 
@@ -259,7 +296,9 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 
 				// --------------------------------------------------------------------
 				case KEY_UP:
+#if !defined(GENONLINE)
 				case KEY_LEFT:
+#endif
 
 					if( BitIsSet( mData2, KEY_STATE_DOWN ) )
 					{
@@ -274,9 +313,43 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 					}
 					break;
 
+#if defined(GENONLINE)
+				// --------------------------------------------------------------------
+				// GenOnline @feature jawadyzbk 03/12/2026 Left and Right move the caret through the text and only move the focus from its ends.
+				case KEY_LEFT:
+				case KEY_RIGHT:
+
+					if( GenOnlineTextEntryKey( window, mData1, mData2 ) )
+					{
+						break;
+					}
+					// A Ctrl combination that moved no caret goes back to the menu, as it did before the word jumps.
+					if( BitIsSet( mData2, KEY_STATE_DOWN ) && BitIsSet( mData2, KEY_STATE_CONTROL ) )
+					{
+						return MSG_IGNORED;
+					}
+					// A held key stops at the end of the text instead of moving the focus away mid typing.
+					if( BitIsSet( mData2, KEY_STATE_DOWN ) && BitIsSet( mData2, KEY_STATE_AUTOREPEAT ) == FALSE )
+					{
+						GameWindow *parent;
+						parent = window->winGetParent();
+						if(parent && !BitIsSet(parent->winGetStyle(), GWS_COMBO_BOX))
+							parent = nullptr;
+						if( mData1 == KEY_LEFT )
+							TheWindowManager->winPrevTab( parent ? parent : window );
+						else
+							TheWindowManager->winNextTab( parent ? parent : window );
+					}
+					break;
+#endif
+
 				// --------------------------------------------------------------------
 				case KEY_BACKSPACE:
 
+#if defined(GENONLINE)
+					// GenOnline @feature jawadyzbk 03/12/2026 Backspace takes the character before the caret and Ctrl takes the word before it.
+					GenOnlineTextEntryKey( window, mData1, mData2 );
+#else
 					if( BitIsSet( mData2, KEY_STATE_DOWN ) )
 					{
 						// if conCharPos != 0 this will fall through to next case.
@@ -289,9 +362,6 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 								e->text->removeLastChar();
 								e->sText->removeLastChar();
 								e->charPos--;
-#if defined(GENONLINE)
-								e->completionHint->setText( UnicodeString::TheEmptyString );
-#endif
 								TheWindowManager->winSendSystemMsg( window->winGetOwner(),
 																								GEM_UPDATE_TEXT,
 																								(WindowMsgData)window,
@@ -299,6 +369,7 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 							}
 						}
 					}
+#endif
 					break;
 
 			}
@@ -307,9 +378,32 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 
 		// ------------------------------------------------------------------------
 		case GWM_LEFT_DOWN:
+#if defined(GENONLINE)
+		{
+			// GenOnline @feature jawadyzbk 03/12/2026 A press puts the caret where it landed, or empties the field from the clear button.
+			const MouseIO *mouse = TheMouse->getMouseStatus();
+			if( GenOnlineTextEntryMouseDown( window, mouse->pos.x, mouse->pos.y ) )
+			{
+				BitSet( instData->m_state, WIN_STATE_HILITED );
+				TheWindowManager->winSetFocus( window );
+				break;
+			}
+		}
+#endif
 			BitSet( instData->m_state, WIN_STATE_HILITED );
 			TheWindowManager->winSetFocus( window );
 			break;
+
+#if defined(GENONLINE)
+		// ------------------------------------------------------------------------
+		case GWM_LEFT_UP:
+			// The release of the press that emptied the field is swallowed too, because the menus act on the release of a click.
+			if( GenOnlineTextEntryMouseUp( window ) == FALSE )
+			{
+				return MSG_IGNORED;
+			}
+			break;
+#endif
 
 		// ------------------------------------------------------------------------
 		case GWM_MOUSE_ENTERING:
@@ -386,6 +480,7 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 			e->conCharPos = 0;
 #if defined(GENONLINE)
 			e->completionHint->setText( UnicodeString::TheEmptyString );
+			e->scrollOffset = 0;
 #endif
 
 			// set our secret text string to be filled with '*' the same length
