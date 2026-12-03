@@ -155,11 +155,12 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 		// ------------------------------------------------------------------------
 		case GWM_CHAR:
 #if defined(GENONLINE)
-			// GenOnline @feature jawadyzbk 03/12/2026 The caret keys take Ctrl for the word jumps while every other combination stays with the menu.
+			// GenOnline @feature jawadyzbk 03/12/2026 The caret keys and A take Ctrl for the word jumps and for select all while every other combination stays with the menu.
 			if ( BitIsSet( mData2, KEY_STATE_DOWN ) && BitIsSet( mData2, KEY_STATE_ALT | KEY_STATE_CONTROL ) )
 			{
 				const Bool caretKey = mData1 == KEY_LEFT || mData1 == KEY_RIGHT || mData1 == KEY_HOME ||
-															mData1 == KEY_END || mData1 == KEY_BACKSPACE || mData1 == KEY_DEL;
+															mData1 == KEY_END || mData1 == KEY_BACKSPACE || mData1 == KEY_DEL ||
+															mData1 == KEY_A;
 				if ( BitIsSet( mData2, KEY_STATE_ALT ) || caretKey == FALSE )
 				{
 					return MSG_IGNORED;
@@ -253,6 +254,12 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 						break;
 					}
 					return MSG_IGNORED;
+
+				// GenOnline @feature jawadyzbk 03/12/2026 Ctrl with A selects the whole text and a plain A stays a character to insert.
+				case KEY_A:
+
+					GenOnlineTextEntryKey( window, mData1, mData2 );
+					break;
 #endif
 
 				// --------------------------------------------------------------------
@@ -435,6 +442,13 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 
 		// ------------------------------------------------------------------------
 		case GWM_LEFT_DRAG:
+#if defined(GENONLINE)
+		{
+			// GenOnline @feature jawadyzbk 03/12/2026 A drag that began inside the field carries the selection to the character under the mouse.
+			const MouseIO *mouse = TheMouse->getMouseStatus();
+			GenOnlineTextEntryMouseDrag( window, mouse->pos.x, mouse->pos.y );
+		}
+#endif
 
 			if( BitIsSet( instData->getStyle(), GWS_MOUSE_TRACK ) )
 				TheWindowManager->winSendSystemMsg( window->winGetOwner(),
@@ -481,6 +495,7 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 #if defined(GENONLINE)
 			e->completionHint->setText( UnicodeString::TheEmptyString );
 			e->scrollOffset = 0;
+			GenOnlineTextEntryClearSelection( window );
 #endif
 
 			// set our secret text string to be filled with '*' the same length
@@ -534,6 +549,10 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 					e->constructList->winHide( TRUE );
 				e->constructText->setText( UnicodeString::TheEmptyString );
 				e->conCharPos = 0;
+#if defined(GENONLINE)
+				// GenOnline @feature jawadyzbk 03/12/2026 A field that no longer takes typing shows no selection.
+				GenOnlineTextEntryClearSelection( window );
+#endif
 				if(TheIMEManager && TheIMEManager->isAttachedTo(window))
 					TheIMEManager->attach(nullptr);
 				//TheIMEManager->detach();

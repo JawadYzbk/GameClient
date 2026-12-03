@@ -52,6 +52,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetComboBox.h"
 #include "GameClient/GadgetListBox.h"
+#include "Common/GOUIColors.h"
 #include "GameClient/GenOnlineTextEntryEdit.h"
 #include "GameClient/GenOnlineUIKit.h"
 #include "GameClient/Image.h"
@@ -89,6 +90,26 @@ static Int drawPrefixImage( const EntryData *e, Int x, Int y, Int fontHeight )
 }
 
 // GenOnline @feature jawadyzbk 03/12/2026 A filled field carries a clear button at its right end.
+// Fills the selected characters behind the text. The fill is clamped by hand because it does not take the text clip region.
+static void drawSelection( GameWindow *window, DisplayString *text, Int textLeft, Int top, Int fontHeight, const IRegion2D &clip )
+{
+	Int from, to;
+	if( !GenOnlineTextEntryGetSelection( window, from, to ) )
+		return;
+	Int left = textLeft + text->getWidth( from );
+	Int right = textLeft + text->getWidth( to );
+	if( left < clip.lo.x )
+		left = clip.lo.x;
+	if( right > clip.hi.x )
+		right = clip.hi.x;
+	if( right <= left )
+		return;
+	UnsignedByte red, green, blue, alpha;
+	GameGetColorComponents( GOUIColor( GOUICOLOR_HILITE, GameMakeColor( 186, 255, 12, 255 ) ), &red, &green, &blue, &alpha );
+	// The fill stays faint so the text on top of it keeps its own colour and stays readable.
+	TheDisplay->drawFillRect( left, top, right - left, fontHeight, GameMakeColor( red, green, blue, 90 ) );
+}
+
 static void drawClearButton( GameWindow *window )
 {
 	Int left, top, size;
@@ -212,6 +233,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 		e->constructText->setClipRegion( &clipRegion );
 		// draw the text
 		scroll = GenOnlineTextEntryUpdateScroll( window, textWidth, width );
+		drawSelection( window, text, x - scroll, y, fontHeight, clipRegion );
 		text->draw( x - scroll, y, textColor, textDropColor );
 		GenOnlineTextEntrySetLayout( window, x - scroll, width, clearButton );
 		cursorPos = x - scroll + text->getWidth( e->charPos );
@@ -261,6 +283,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 		e->constructText->setClipRegion( &clipRegion );
 		// draw the text
 		scroll = GenOnlineTextEntryUpdateScroll( window, textWidth, width );
+		drawSelection( window, text, x - scroll, y, fontHeight, clipRegion );
 		text->draw( x - scroll, y, textColor, textDropColor );
 		GenOnlineTextEntrySetLayout( window, x - scroll, width, FALSE );
 		cursorPos = x - scroll + text->getWidth( e->charPos );

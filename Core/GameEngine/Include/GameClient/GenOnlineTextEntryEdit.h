@@ -6,7 +6,7 @@
 class GameWindow;
 
 // These functions give the single line text entries a caret the player can move: the insert position, the word jumps, the
-// horizontal scroll that keeps the caret in view and the clear button at the right end of a filled field.
+// horizontal scroll that keeps the caret in view, the selection and the clear button at the right end of a filled field.
 
 // Inserts a character at the caret. Returns FALSE when the character is not text or the field is full.
 Bool GenOnlineTextEntryInsertChar( GameWindow *window, WideChar ch );
@@ -32,8 +32,17 @@ void GenOnlineTextEntrySetLayout( GameWindow *window, Int textLeft, Int textWidt
 // Moves the horizontal scroll so the caret stays in view and returns the pixels of text hidden past the left edge.
 Int GenOnlineTextEntryUpdateScroll( GameWindow *window, Int textWidth, Int visibleWidth );
 
+// Gives the selected range as character indexes with from below to. Returns FALSE when nothing is selected.
+Bool GenOnlineTextEntryGetSelection( GameWindow *window, Int &from, Int &to );
+
+// Drops the selection, for a field that loses the typing focus or takes text from its owner.
+void GenOnlineTextEntryClearSelection( GameWindow *window );
+
 // Handles a press on the field. Returns TRUE when the press cleared the field and the field needs no focus change.
 Bool GenOnlineTextEntryMouseDown( GameWindow *window, Int mouseX, Int mouseY );
+
+// Carries the selection to where the mouse was dragged. Returns TRUE when the drag belongs to this field.
+Bool GenOnlineTextEntryMouseDrag( GameWindow *window, Int mouseX, Int mouseY );
 
 // Swallows the release of a press that cleared the field. Returns TRUE when the release was consumed.
 Bool GenOnlineTextEntryMouseUp( GameWindow *window );

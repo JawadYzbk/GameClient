@@ -21,6 +21,9 @@ GameWindow *s_clearedWindow = nullptr;
 GameWindow *s_consumedWindow = nullptr;
 UnsignedInt s_consumedKey = 0;
 
+// The field a press started in, so a drag over it carries its own selection and a drag over another field carries none.
+GameWindow *s_pressedWindow = nullptr;
+
 // A field that takes no input is never edited, because the chosen item of a plain drop down reaches this input too.
 Bool takesInput(GameWindow *window)
 {
@@ -46,7 +49,7 @@ DisplayString *displayedText(EntryData *e)
 	return e->secretText ? e->sText : e->text;
 }
 
-// Returns the text length and brings the caret back inside the text, which a foreign setText can leave behind.
+// Returns the text length and brings the caret and the anchor back inside the text, which a foreign setText can leave behind.
 Int clampCaret(EntryData *e)
 {
 	const Int len = e->text->getTextLength();
@@ -54,7 +57,41 @@ Int clampCaret(EntryData *e)
 	{
 		e->charPos = (UnsignedShort)len;
 	}
+	if (e->selectAnchor > len)
+	{
+		e->selectAnchor = len;
+	}
 	return len;
+}
+
+// Puts the caret at a position inside the text. A move that does not extend the selection drops it.
+void setCaret(EntryData *e, Int pos, Int len, Bool extend)
+{
+	if (extend && e->selectAnchor < 0)
+	{
+		e->selectAnchor = e->charPos;
+	}
+	e->charPos = (UnsignedShort)(std::min)((std::max)(pos, 0), len);
+	if (!extend)
+	{
+		e->selectAnchor = -1;
+	}
+	else if (e->selectAnchor == (Int)e->charPos)
+	{
+		e->selectAnchor = -1;
+	}
+}
+
+// Gives the selected range of a field whose caret is already inside the text. Returns FALSE when nothing is selected.
+Bool selection(EntryData *e, Int &from, Int &to)
+{
+	if (e->selectAnchor < 0 || e->selectAnchor == (Int)e->charPos)
+	{
+		return FALSE;
+	}
+	from = (std::min)((Int)e->charPos, e->selectAnchor);
+	to = (std::max)((Int)e->charPos, e->selectAnchor);
+	return TRUE;
 }
 
 Bool hasTypingFocus(GameWindow *window)
@@ -125,6 +162,7 @@ void applyText(GameWindow *window, EntryData *e, const UnicodeString &text, Int 
 		e->sText->appendChar(L'*');
 	}
 	e->charPos = (UnsignedShort)(std::min)((std::max)(caret, 0), len);
+	e->selectAnchor = -1;
 	e->completionHint->setText(UnicodeString::TheEmptyString);
 	TheWindowManager->winSendSystemMsg(window->winGetOwner(), GEM_UPDATE_TEXT, (WindowMsgData)window, 0);
 }
@@ -173,12 +211,15 @@ Bool GenOnlineTextEntryInsertChar(GameWindow *window, WideChar ch)
 		return FALSE;
 	}
 	const Int len = clampCaret(e);
-	// The limit counts the text, not the caret, because the caret can sit anywhere inside the text.
-	if (len >= e->maxTextLen - 1)
+	Int from = e->charPos;
+	Int to = from;
+	selection(e, from, to);
+	// The limit counts the text that is left, not the caret, because the character takes the place of the selected text.
+	if (len - (to - from) >= e->maxTextLen - 1)
 	{
 		return FALSE;
 	}
-	replaceRange(window, e, e->charPos, e->charPos, ch);
+	replaceRange(window, e, from, to, ch);
 	return TRUE;
 }
 
@@ -204,38 +245,63 @@ Bool GenOnlineTextEntryKey(GameWindow *window, UnsignedInt key, UnsignedInt stat
 	const Int len = clampCaret(e);
 	const Int caret = e->charPos;
 	const Bool control = BitIsSet(state, KEY_STATE_CONTROL) && !BitIsSet(state, KEY_STATE_ALT);
+	const Bool extend = BitIsSet(state, KEY_STATE_SHIFT);
+	Int selFrom = 0;
+	Int selTo = 0;
+	const Bool selected = selection(e, selFrom, selTo);
 	Bool handled = FALSE;
 
 	switch (key)
 	{
 	case KEY_LEFT:
-		if (caret > 0)
+		// A selection collapses to its start, which is what every other single line input does with the plain key.
+		if (!extend && selected)
 		{
-			e->charPos = (UnsignedShort)(control ? (e->secretText ? 0 : prevWordPos(e->text->getText(), caret)) : caret - 1);
+			setCaret(e, selFrom, len, FALSE);
+			handled = TRUE;
+		}
+		else if (caret > 0 || extend)
+		{
+			setCaret(e, control ? (e->secretText ? 0 : prevWordPos(e->text->getText(), caret)) : caret - 1, len, extend);
 			handled = TRUE;
 		}
 		break;
 
 	case KEY_RIGHT:
-		if (caret < len)
+		if (!extend && selected)
 		{
-			e->charPos = (UnsignedShort)(control ? (e->secretText ? len : nextWordPos(e->text->getText(), caret)) : caret + 1);
+			setCaret(e, selTo, len, FALSE);
+			handled = TRUE;
+		}
+		else if (caret < len || extend)
+		{
+			setCaret(e, control ? (e->secretText ? len : nextWordPos(e->text->getText(), caret)) : caret + 1, len, extend);
 			handled = TRUE;
 		}
 		break;
 
 	case KEY_HOME:
-		// An empty field leaves the key to the menu, so nothing that worked before changes.
-		if (len > 0)
+		// An empty field with nothing selected leaves the key to the menu, so nothing that worked before changes.
+		if (len > 0 || selected)
 		{
-			e->charPos = 0;
+			setCaret(e, 0, len, extend);
 			handled = TRUE;
 		}
 		break;
 
 	case KEY_END:
-		if (len > 0)
+		if (len > 0 || selected)
 		{
+			setCaret(e, len, len, extend);
+			handled = TRUE;
+		}
+		break;
+
+	// Ctrl with A takes the whole text, which is the only use of a letter key inside a field.
+	case KEY_A:
+		if (control && !extend && len > 0)
+		{
+			e->selectAnchor = 0;
 			e->charPos = (UnsignedShort)len;
 			handled = TRUE;
 		}
@@ -243,7 +309,16 @@ Bool GenOnlineTextEntryKey(GameWindow *window, UnsignedInt key, UnsignedInt stat
 
 	case KEY_DEL:
 		// A composition in progress belongs to the IME, which ends it with its own Backspace messages.
-		if (e->conCharPos == 0 && caret < len)
+		if (e->conCharPos != 0)
+		{
+			break;
+		}
+		if (selected)
+		{
+			replaceRange(window, e, selFrom, selTo, 0);
+			handled = TRUE;
+		}
+		else if (caret < len)
 		{
 			const Int to = control ? (e->secretText ? len : nextWordPos(e->text->getText(), caret)) : caret + 1;
 			replaceRange(window, e, caret, to, 0);
@@ -252,7 +327,16 @@ Bool GenOnlineTextEntryKey(GameWindow *window, UnsignedInt key, UnsignedInt stat
 		break;
 
 	case KEY_BACKSPACE:
-		if (e->conCharPos == 0 && caret > 0)
+		if (e->conCharPos != 0)
+		{
+			break;
+		}
+		if (selected)
+		{
+			replaceRange(window, e, selFrom, selTo, 0);
+			handled = TRUE;
+		}
+		else if (caret > 0)
 		{
 			const Int from = control ? (e->secretText ? 0 : prevWordPos(e->text->getText(), caret)) : caret - 1;
 			replaceRange(window, e, from, caret, 0);
@@ -379,6 +463,57 @@ Int GenOnlineTextEntryUpdateScroll(GameWindow *window, Int textWidth, Int visibl
 	return e->scrollOffset;
 }
 
+Bool GenOnlineTextEntryGetSelection(GameWindow *window, Int &from, Int &to)
+{
+	EntryData *e = entryData(window);
+	// Only the field being typed in shows its selection, so a field left behind draws as it always did.
+	if (e == nullptr || !hasTypingFocus(window))
+	{
+		return FALSE;
+	}
+	clampCaret(e);
+	return selection(e, from, to);
+}
+
+void GenOnlineTextEntryClearSelection(GameWindow *window)
+{
+	if (s_pressedWindow == window)
+	{
+		s_pressedWindow = nullptr;
+	}
+	EntryData *e = entryData(window);
+	if (e != nullptr)
+	{
+		e->selectAnchor = -1;
+	}
+}
+
+namespace
+{
+// The character boundary nearest a point, measured against what the last draw put on screen.
+Int caretAtPoint(EntryData *e, Int len, Int mouseX)
+{
+	if (len <= 0 || e->layoutTextWidth <= 0)
+	{
+		return e->charPos;
+	}
+	DisplayString *text = displayedText(e);
+	const Int wanted = mouseX - e->layoutTextLeft;
+	Int best = 0;
+	Int bestDistance = abs(wanted);
+	for (Int i = 1; i <= len; ++i)
+	{
+		const Int distance = abs(wanted - text->getWidth(i));
+		if (distance < bestDistance)
+		{
+			bestDistance = distance;
+			best = i;
+		}
+	}
+	return best;
+}
+}
+
 Bool GenOnlineTextEntryMouseDown(GameWindow *window, Int mouseX, Int mouseY)
 {
 	EntryData *e = entryData(window);
@@ -387,39 +522,41 @@ Bool GenOnlineTextEntryMouseDown(GameWindow *window, Int mouseX, Int mouseY)
 		return FALSE;
 	}
 
+	// A press that misses the button leaves no clearing press behind, because a release outside the field never arrives.
+	s_clearedWindow = nullptr;
+	s_pressedWindow = nullptr;
+
 	if (GenOnlineTextEntryIsClearHit(window, mouseX, mouseY))
 	{
 		GenOnlinePlayKitClick();
 		GadgetTextEntrySetText(window, UnicodeString::TheEmptyString);
+		GenOnlineTextEntryClearSelection(window);
 		TheWindowManager->winSendSystemMsg(window->winGetOwner(), GEM_UPDATE_TEXT, (WindowMsgData)window, 0);
 		s_clearedWindow = window;
 		return TRUE;
 	}
 
-	// The caret goes to the character boundary nearest the press, measured against what the last draw put on screen.
 	const Int len = clampCaret(e);
-	if (len > 0 && e->layoutTextWidth > 0)
-	{
-		DisplayString *text = displayedText(e);
-		const Int wanted = mouseX - e->layoutTextLeft;
-		Int best = 0;
-		Int bestDistance = abs(wanted);
-		for (Int i = 1; i <= len; ++i)
-		{
-			const Int distance = abs(wanted - text->getWidth(i));
-			if (distance < bestDistance)
-			{
-				bestDistance = distance;
-				best = i;
-			}
-		}
-		e->charPos = (UnsignedShort)best;
-	}
+	setCaret(e, caretAtPoint(e, len, mouseX), len, FALSE);
+	s_pressedWindow = window;
 	return FALSE;
+}
+
+Bool GenOnlineTextEntryMouseDrag(GameWindow *window, Int mouseX, Int mouseY)
+{
+	EntryData *e = entryData(window);
+	if (e == nullptr || s_pressedWindow != window || !takesInput(window) || !hasTypingFocus(window))
+	{
+		return FALSE;
+	}
+	const Int len = clampCaret(e);
+	setCaret(e, caretAtPoint(e, len, mouseX), len, TRUE);
+	return TRUE;
 }
 
 Bool GenOnlineTextEntryMouseUp(GameWindow *window)
 {
+	s_pressedWindow = nullptr;
 	if (s_clearedWindow != window)
 	{
 		return FALSE;
