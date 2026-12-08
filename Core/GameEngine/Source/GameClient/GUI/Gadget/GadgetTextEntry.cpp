@@ -488,6 +488,11 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 		{
 
 			const UnicodeString* ustr = (const UnicodeString*)mData1;
+#if defined(GENONLINE)
+			// GenOnline @bugfix jawadyzbk 08/12/2026 Menus put the typed text back on every edit, so the same text keeps the caret and the selection where they are.
+			if( e->text->getText().compare( *ustr ) == 0 && e->constructText->getTextLength() == 0 )
+				break;
+#endif
 			e->text->setText( *ustr );
 			e->charPos = ustr->getLength();
 			e->constructText->setText( UnicodeString::TheEmptyString );
