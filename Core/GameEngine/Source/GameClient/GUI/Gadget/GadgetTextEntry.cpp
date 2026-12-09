@@ -527,6 +527,7 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 			TheDisplayStringManager->freeDisplayString( e->constructText );
 #if defined(GENONLINE)
 			TheDisplayStringManager->freeDisplayString( e->completionHint );
+			GenOnlineTextEntryForget( window );
 #endif
 
 			// delete construct list

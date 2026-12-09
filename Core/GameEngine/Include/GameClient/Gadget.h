@@ -313,6 +313,7 @@ typedef struct _EntryData
 	Int layoutTextWidth;						// Pixels of text the last draw had room for
 	Bool layoutClearButton;					// TRUE when the last draw kept room for the clear button
 	Int selectAnchor;								// End of the selection the caret moved away from, or -1 when nothing is selected
+	Bool clearButton;								// TRUE when the field shows a clear button while it holds text
 
 #endif
 } EntryData;

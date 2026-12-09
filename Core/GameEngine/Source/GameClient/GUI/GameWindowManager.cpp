@@ -3011,6 +3011,7 @@ GameWindow *GameWindowManager::gogoGadgetTextEntry( GameWindow *parent,
 	data->layoutTextWidth = 0;
 	data->layoutClearButton = FALSE;
 	data->selectAnchor = -1;
+	data->clearButton = FALSE;
 #endif
 
 	// set the max for the text lengths

@@ -13,6 +13,7 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/GenOnlineTextEntryEdit.h"
 #include "GameClient/Image.h"
 #include "GameClient/Mouse.h"
 
@@ -270,6 +271,7 @@ void GenOnlineMakeKitSearchField(GameWindow *entry, const UnicodeString &hint)
 	}
 	entry->winSetText(hint);
 	entry->winSetDrawFunc(drawHintField);
+	GenOnlineTextEntrySetClearButton(entry, TRUE);
 }
 
 void GenOnlineSetKitFieldHint(GameWindow *entry, const UnicodeString &hint)

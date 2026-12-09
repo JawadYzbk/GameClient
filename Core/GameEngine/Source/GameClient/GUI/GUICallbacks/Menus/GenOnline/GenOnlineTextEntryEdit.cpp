@@ -374,10 +374,19 @@ void GenOnlineTextEntryGetClearRect(GameWindow *window, Int &left, Int &top, Int
 	top = y + inset;
 }
 
+void GenOnlineTextEntrySetClearButton(GameWindow *window, Bool clearButton)
+{
+	EntryData *e = entryData(window);
+	if (e != nullptr)
+	{
+		e->clearButton = clearButton;
+	}
+}
+
 Bool GenOnlineTextEntryHasClearButton(GameWindow *window)
 {
 	EntryData *e = entryData(window);
-	if (e == nullptr || e->text->getTextLength() == 0)
+	if (e == nullptr || !e->clearButton || e->text->getTextLength() == 0)
 	{
 		return FALSE;
 	}
@@ -563,4 +572,21 @@ Bool GenOnlineTextEntryMouseUp(GameWindow *window)
 	}
 	s_clearedWindow = nullptr;
 	return TRUE;
+}
+
+void GenOnlineTextEntryForget(GameWindow *window)
+{
+	if (s_clearedWindow == window)
+	{
+		s_clearedWindow = nullptr;
+	}
+	if (s_consumedWindow == window)
+	{
+		s_consumedWindow = nullptr;
+		s_consumedKey = 0;
+	}
+	if (s_pressedWindow == window)
+	{
+		s_pressedWindow = nullptr;
+	}
 }

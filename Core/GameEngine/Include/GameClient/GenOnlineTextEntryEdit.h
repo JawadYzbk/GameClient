@@ -17,6 +17,9 @@ Bool GenOnlineTextEntryKey( GameWindow *window, UnsignedInt key, UnsignedInt sta
 // TRUE while the caret sits after the last character, which is what the completion hint and Tab completion assume.
 Bool GenOnlineTextEntryCaretAtEnd( GameWindow *window );
 
+// Gives a field the clear button at its right end, for the search fields whose purpose is to be emptied again.
+void GenOnlineTextEntrySetClearButton( GameWindow *window, Bool clearButton );
+
 // TRUE when the field shows the clear button.
 Bool GenOnlineTextEntryHasClearButton( GameWindow *window );
 
@@ -46,3 +49,6 @@ Bool GenOnlineTextEntryMouseDrag( GameWindow *window, Int mouseX, Int mouseY );
 
 // Swallows the release of a press that cleared the field. Returns TRUE when the release was consumed.
 Bool GenOnlineTextEntryMouseUp( GameWindow *window );
+
+// Forgets a field that is destroyed, so a new window at the same address does not lose its first key or mouse release.
+void GenOnlineTextEntryForget( GameWindow *window );
