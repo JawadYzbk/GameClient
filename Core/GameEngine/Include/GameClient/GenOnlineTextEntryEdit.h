@@ -41,8 +41,8 @@ Bool GenOnlineTextEntryGetSelection( GameWindow *window, Int &from, Int &to );
 // Drops the selection, for a field that loses the typing focus or takes text from its owner.
 void GenOnlineTextEntryClearSelection( GameWindow *window );
 
-// Handles a press on the field. Returns TRUE when the press cleared the field and the field needs no focus change.
-Bool GenOnlineTextEntryMouseDown( GameWindow *window, Int mouseX, Int mouseY );
+// Handles a press on the field: puts the caret where it landed, or empties the field from the clear button.
+void GenOnlineTextEntryMouseDown( GameWindow *window, Int mouseX, Int mouseY );
 
 // Carries the selection to where the mouse was dragged. Returns TRUE when the drag belongs to this field.
 Bool GenOnlineTextEntryMouseDrag( GameWindow *window, Int mouseX, Int mouseY );

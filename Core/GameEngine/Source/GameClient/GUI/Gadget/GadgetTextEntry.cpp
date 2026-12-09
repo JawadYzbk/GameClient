@@ -389,12 +389,7 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 		{
 			// GenOnline @feature jawadyzbk 03/12/2026 A press puts the caret where it landed, or empties the field from the clear button.
 			const MouseIO *mouse = TheMouse->getMouseStatus();
-			if( GenOnlineTextEntryMouseDown( window, mouse->pos.x, mouse->pos.y ) )
-			{
-				BitSet( instData->m_state, WIN_STATE_HILITED );
-				TheWindowManager->winSetFocus( window );
-				break;
-			}
+			GenOnlineTextEntryMouseDown( window, mouse->pos.x, mouse->pos.y );
 		}
 #endif
 			BitSet( instData->m_state, WIN_STATE_HILITED );
@@ -490,7 +485,9 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 			const UnicodeString* ustr = (const UnicodeString*)mData1;
 #if defined(GENONLINE)
 			// GenOnline @bugfix jawadyzbk 08/12/2026 Menus put the typed text back on every edit, so the same text keeps the caret and the selection where they are.
-			if( e->text->getText().compare( *ustr ) == 0 && e->constructText->getTextLength() == 0 )
+			// A secret field also needs its stars to match, because a finished composition can leave them out of step.
+			if( e->text->getText().compare( *ustr ) == 0 && e->constructText->getTextLength() == 0
+					&& ( !e->secretText || e->sText->getTextLength() == ustr->getLength() ) )
 				break;
 #endif
 			e->text->setText( *ustr );

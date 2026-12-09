@@ -5,6 +5,7 @@
 #include "GameClient/DisplayString.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetTextEntry.h"
+#include "GameClient/GenOnlineChatWrap.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GenOnlineUIKit.h"
@@ -506,6 +507,11 @@ Int caretAtPoint(EntryData *e, Int len, Int mouseX)
 	{
 		return e->charPos;
 	}
+	// Right-to-left text is drawn in display order with the caret at its left edge, which is the end of the typed text.
+	if (!e->secretText && GenOnlineHasRtlText(e->text->getText()))
+	{
+		return len;
+	}
 	DisplayString *text = displayedText(e);
 	const Int wanted = mouseX - e->layoutTextLeft;
 	Int best = 0;
@@ -523,12 +529,12 @@ Int caretAtPoint(EntryData *e, Int len, Int mouseX)
 }
 }
 
-Bool GenOnlineTextEntryMouseDown(GameWindow *window, Int mouseX, Int mouseY)
+void GenOnlineTextEntryMouseDown(GameWindow *window, Int mouseX, Int mouseY)
 {
 	EntryData *e = entryData(window);
 	if (e == nullptr || !takesInput(window))
 	{
-		return FALSE;
+		return;
 	}
 
 	// A press that misses the button leaves no clearing press behind, because a release outside the field never arrives.
@@ -542,13 +548,12 @@ Bool GenOnlineTextEntryMouseDown(GameWindow *window, Int mouseX, Int mouseY)
 		GenOnlineTextEntryClearSelection(window);
 		TheWindowManager->winSendSystemMsg(window->winGetOwner(), GEM_UPDATE_TEXT, (WindowMsgData)window, 0);
 		s_clearedWindow = window;
-		return TRUE;
+		return;
 	}
 
 	const Int len = clampCaret(e);
 	setCaret(e, caretAtPoint(e, len, mouseX), len, FALSE);
 	s_pressedWindow = window;
-	return FALSE;
 }
 
 Bool GenOnlineTextEntryMouseDrag(GameWindow *window, Int mouseX, Int mouseY)
