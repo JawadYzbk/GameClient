@@ -776,6 +776,8 @@ void GenOnlineAuthInterface::ClearSession()
 	m_strRefreshToken = std::string();
 	m_userID = -1;
 	ClearChatMutes();
+	ClearModerationWarnings();
+	ClearReportOutcomes();
 	StopRefreshing();
 }
 

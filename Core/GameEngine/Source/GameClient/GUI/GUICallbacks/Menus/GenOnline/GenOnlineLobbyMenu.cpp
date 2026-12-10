@@ -36,6 +36,7 @@
 #include "GameClient/GenOnlineMenus.h"
 #include "GameClient/GenOnlineMiniProfile.h"
 #include "GameClient/GenOnlineLobbyRoom.h"
+#include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/GenOnlineStatsRequests.h"
 #include "GameClient/GenOnlineUIKit.h"
 #include "GameNetwork/GenOnline/GenOnlinePresence.h"
@@ -855,6 +856,28 @@ static void AddOlderRoomChatLine(UnicodeString strMessage, Color color, uint32_t
 	GenOnlineInsertOlderChatRow(listboxLobbyChat, strMessage, color, key, row);
 }
 
+// The hint names the current room with its lock and slow mode.
+static void RefreshRoomChatHint(int roomIndex)
+{
+	GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+	if (pRoomsInterface == nullptr)
+		return;
+
+	const std::vector<NetworkRoom>& rooms = pRoomsInterface->GetGroupRooms();
+	if (roomIndex < 0 || roomIndex >= (int)rooms.size())
+		return;
+
+	const GenOnlineRealtime::ChannelInfo* pChannel = pRoomsInterface->GetRealtimeChannel(rooms[roomIndex].GetRoomID());
+	UnicodeString roomName = rooms[roomIndex].GetRoomDisplayName();
+	if (pChannel != nullptr)
+	{
+		roomName.concat(from_utf8(GenOnlineRealtime::RoomRulesTag(*pChannel)).c_str());
+	}
+	UnicodeString hint;
+	hint.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMessageRoomHint", L"Message %ls").str(), roomName.str());
+	GenOnlineSetKitFieldHint(textEntryChat, hint);
+}
+
 static void HandleNetworkRoomChanged(int roomIndex, bool effectiveRoomChanged)
 {
 	GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
@@ -870,12 +893,17 @@ static void HandleNetworkRoomChanged(int roomIndex, bool effectiveRoomChanged)
 		GadgetListBoxReset(listboxLobbyChat);
 		s_lobbyRecentChatters.clear();
 		GenOnlineRefreshPlayerList(TRUE);
+
+		const GenOnlineRealtime::ChannelInfo* pChannel = pRoomsInterface->GetRealtimeChannel(rooms[roomIndex].GetRoomID());
+		const std::string rulesText = pChannel != nullptr ? GenOnlineRealtime::RoomRulesText(*pChannel) : std::string();
+		if (!rulesText.empty())
+		{
+			GenOnlineRealtimeBridge::ShowRoomNotice(from_utf8(rulesText), false);
+		}
 	}
 
-	// GenOnline @tweak arcticdolphin 02/12/2026 Joining a room adds no chat line, the chat field names the room instead.
-	UnicodeString hint;
-	hint.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMessageRoomHint", L"Message %ls").str(), rooms[roomIndex].GetRoomDisplayName().str());
-	GenOnlineSetKitFieldHint(textEntryChat, hint);
+	// GenOnline @tweak arcticdolphin 02/12/2026 Joining a room adds no chat line beyond its rules, the chat field names the room instead.
+	RefreshRoomChatHint(roomIndex);
 
 	GenOnlineRefreshGameList(TRUE);
 	PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
@@ -1338,6 +1366,19 @@ static void chatTooltip(GameWindow *window, WinInstanceData *, UnsignedInt mouse
 		GenOnlineHidePlayerCard();
 		return;
 	}
+	// Staff also see the English text of a line in another language, beside the card.
+	Int row = -1;
+	Int column = -1;
+	GadgetListBoxGetEntryBasedOnXY(window, LOLONGTOSHORT(mouse), HILONGTOSHORT(mouse), row, column);
+	GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+	std::string messageID;
+	int64_t authorID = 0;
+	if (pRoomsInterface != nullptr && pRoomsInterface->FindChatMessage((uint32_t)reinterpret_cast<uintptr_t>(GadgetListBoxGetItemData(window, row, 0)), messageID, authorID))
+	{
+		const UnicodeString translation = ChatTranslationOfMessage(messageID);
+		if (!translation.isEmpty())
+			TheMouse->setCursorTooltip(translation, -1, nullptr);
+	}
 	Int left, top, width, height;
 	window->winGetScreenPosition(&left, &top);
 	window->winGetSize(&width, &height);
@@ -1759,6 +1800,11 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 		pRoomsInterface->RegisterForRoomListChangedCallback([]()
 			{
 				PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
+				GenOnlineRoomsInterface* pRooms = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+				if (pRooms != nullptr)
+				{
+					RefreshRoomChatHint(pRooms->GetCurrentRoomIndex());
+				}
 			});
 	}
 

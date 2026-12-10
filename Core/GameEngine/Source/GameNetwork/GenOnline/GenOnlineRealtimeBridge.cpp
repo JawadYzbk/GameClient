@@ -823,6 +823,10 @@ void RegisterHandlers(HubSession& session)
 				pRooms->OnRealtimeMentionCreate(event);
 			}
 		});
+	session.On<MessageTranslationEvent>([](const MessageTranslationEvent& event)
+		{
+			AddChatTranslation(event);
+		});
 	session.On<ConversationsEvent>([](const ConversationsEvent& part)
 		{
 			static SnapshotJoiner<ConversationsEvent> s_joiner;
@@ -927,6 +931,16 @@ void RegisterHandlers(HubSession& session)
 			{
 				HandleModerationKick(notice.reason.value_or(std::string()));
 			}
+			else if (notice.channel_id.has_value())
+			{
+				GenOnlineRoomsInterface* pRooms = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+				const std::string roomName = pRooms != nullptr ? ChannelNameOf(pRooms->GetRealtimeChannels(), *notice.channel_id) : *notice.channel_id;
+				const std::string text = RoomModerationNoticeText(notice, roomName, GenOnlineLocalTimeText);
+				if (!text.empty())
+				{
+					ShowRoomNotice(Wide(text), false);
+				}
+			}
 			else if (notice.action == "mute")
 			{
 				ApplyModerationNoticeToChatMute(notice);
@@ -936,6 +950,14 @@ void RegisterHandlers(HubSession& session)
 			{
 				ApplyModerationNoticeToChatMute(notice);
 			}
+			else if (notice.action == "warn")
+			{
+				HandleModerationWarning(notice.sanction_id.value_or(0), notice.reason.value_or(std::string()));
+			}
+		});
+	session.On<ReportOutcomeEvent>([](const ReportOutcomeEvent& event)
+		{
+			HandleReportOutcome(event);
 		});
 	session.On<LobbyMemberMuteEvent>([](const LobbyMemberMuteEvent& event)
 		{
