@@ -40,6 +40,9 @@
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineProRulesGame.h"
+#endif
 
 
 //-------------------------------------------------------------------------------------------------
@@ -247,6 +250,15 @@ UpdateSleepTime MissileLauncherBuildingUpdate::update()
 		m_specialPowerModule = getObject()->getSpecialPowerModule(d->m_specialPowerTemplate);
 		DEBUG_ASSERTCRASH(m_specialPowerModule, ("Missing special power"));
 	}
+
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 A silo kept for research stays closed because its missile can never launch.
+	if (m_specialPowerModule && GenOnlineProRules::launchBlocked(m_specialPowerModule->getSpecialPowerTemplate(), getObject()))
+	{
+		switchToState(DOOR_CLOSED);
+		return UPDATE_SLEEP_NONE;
+	}
+#endif
 
 	if (m_specialPowerModule)
 	{

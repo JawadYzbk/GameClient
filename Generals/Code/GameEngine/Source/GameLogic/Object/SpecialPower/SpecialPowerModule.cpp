@@ -47,6 +47,10 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SpecialPowerUpdateModule.h"
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Pro Rules keep silo research available while disabling the launch power.
+#include "GameNetwork/GenOnline/GenOnlineProRulesGame.h"
+#endif
 #include "GameLogic/ScriptEngine.h"
 
 #include "GameClient/Eva.h"
@@ -279,6 +283,10 @@ Bool SpecialPowerModule::isModuleForPower( const SpecialPowerTemplate *specialPo
 //-------------------------------------------------------------------------------------------------
 Bool SpecialPowerModule::isReady() const
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 An upgrade only silo never charges or accepts a launch command.
+	if (GenOnlineProRules::launchBlocked(getSpecialPowerTemplate(), getObject())) return FALSE;
+#endif
 #if !RETAIL_COMPATIBLE_CRC
 	if (!canDoSpecialPower())
 		return FALSE;
@@ -316,6 +324,10 @@ Bool SpecialPowerModule::isReady() const
 //-------------------------------------------------------------------------------------------------
 Real SpecialPowerModule::getPercentReady() const
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 An upgrade only silo never charges or accepts a launch command.
+	if (GenOnlineProRules::launchBlocked(getSpecialPowerTemplate(), getObject())) return 0.0f;
+#endif
 #if RETAIL_COMPATIBLE_CRC
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	if( TheGlobalData->m_specialPowerUsesDelay == FALSE )
@@ -621,6 +633,10 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 //-------------------------------------------------------------------------------------------------
 Bool SpecialPowerModule::canDoSpecialPower() const
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 An upgrade only silo never charges or accepts a launch command.
+	if (GenOnlineProRules::launchBlocked(getSpecialPowerTemplate(), getObject())) return FALSE;
+#endif
 	if (getObject()->isDisabled())
 		return false;
 

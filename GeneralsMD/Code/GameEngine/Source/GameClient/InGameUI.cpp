@@ -51,6 +51,12 @@
 #include "Common/BuildAssistant.h"
 #include "Common/Recorder.h"
 #include "Common/SpecialPower.h"
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The public timer follows the launch restriction.
+#include "GameNetwork/GenOnline/GenOnlineProRulesGame.h"
+class DisplayString;
+static DisplayString* s_proRulesLabel = nullptr;
+#endif
 
 #include "GameClient/Anim2D.h"
 #include "GameClient/ControlBar.h"
@@ -589,6 +595,10 @@ SuperweaponInfo* InGameUI::findSWInfo(Int playerIndex, const AsciiString& powerN
 // ------------------------------------------------------------------------------------------------
 void InGameUI::addSuperweapon(Int playerIndex, const AsciiString& powerName, ObjectID id, const SpecialPowerTemplate *powerTemplate)
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 A research silo has no public launch countdown.
+	if (GenOnlineProRules::launchBlocked(powerTemplate, TheGameLogic->findObjectByID(id))) return;
+#endif
 	if (powerTemplate == nullptr)
 		return;
 
@@ -2472,6 +2482,11 @@ void InGameUI::freeCustomUiResources()
 	GetOnlineGameHooks()->releaseNetworkOverlay();
 #endif
 	TheDisplayStringManager->freeDisplayString(m_networkLatencyString);
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The HUD label shares the lifetime of the latency text.
+	TheDisplayStringManager->freeDisplayString(s_proRulesLabel);
+	s_proRulesLabel = nullptr;
+#endif
 	m_networkLatencyString = nullptr;
 	TheDisplayStringManager->freeDisplayString(m_renderFpsString);
 	m_renderFpsString = nullptr;
@@ -4177,6 +4192,11 @@ void InGameUI::postWindowDraw()
 		m_renderFpsString->getSize(&width, &height);
 		s_hudRowBottom = kHudAnchorY + height;
 	}
+// GenOnline @feature JawadYzbk 13/12/2026 The indicator reflects the active simulation rather than the last lobby.
+	if (s_proRulesLabel && TheGameInfo && TheGameInfo->genOnlineProRules &&
+		TheGameLogic->isInGame() && !TheGameLogic->isInShellGame())
+		s_proRulesLabel->draw(kHudAnchorX + hudOffsetX, kHudAnchorY + hudOffsetY,
+			GameMakeColor(255, 200, 65, 255), m_networkLatencyDropColor);
 #endif
 
 	if ( (m_gameTimePointSize > 0) && !TheGameLogic->isInShellGame() && TheGameLogic->isInGame() )
@@ -7394,6 +7414,13 @@ void InGameUI::refreshNetworkLatencyResources()
 	Int adjustedNetworkLatencyFontSize = TheGlobalLanguageData->adjustFontSize(m_networkLatencyPointSize);
 	GameFont* latencyFont = TheWindowManager->winFindFont(m_networkLatencyFont, adjustedNetworkLatencyFontSize, m_networkLatencyBold);
 	m_networkLatencyString->setFont(latencyFont);
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The rules label uses the HUD font even when latency is hidden.
+	if (!s_proRulesLabel)
+		s_proRulesLabel = TheDisplayStringManager->newDisplayString();
+	s_proRulesLabel->setFont(latencyFont);
+	s_proRulesLabel->setText(UnicodeString(L"PRO RULES"));
+#endif
 }
 
 void InGameUI::refreshRenderFpsResources()

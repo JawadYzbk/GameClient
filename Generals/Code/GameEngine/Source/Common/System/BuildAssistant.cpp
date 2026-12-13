@@ -34,6 +34,10 @@
 #include "Common/BuildAssistant.h"
 #include "Common/GlobalData.h"
 #include "Common/Player.h"
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Construction checks the active match rules at placement.
+#include "GameNetwork/GameInfo.h"
+#endif
 #include "Common/ThingTemplate.h"
 #include "Common/GameAudio.h"
 #include "Common/ThingFactory.h"
@@ -346,6 +350,10 @@ Object *BuildAssistant::buildObjectNow( Object *constructorObject, const ThingTe
 
 	// Need to validate that we can make this in case someone fakes their CommandSet
 	// A nullptr constructor Object means a script built building so let it slide.
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Placement can follow another queued build after the last available slot is taken.
+	if (constructorObject && TheGameInfo && TheGameInfo->genOnlineProRules && !owningPlayer->canBuildMoreOfType(what)) return nullptr;
+#endif
 	if( (constructorObject != nullptr) && !isPossibleToMakeUnit(constructorObject, what) )
 		return nullptr;
 

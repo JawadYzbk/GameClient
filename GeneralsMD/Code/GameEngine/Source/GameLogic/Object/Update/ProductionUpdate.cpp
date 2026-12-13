@@ -53,6 +53,10 @@
 #include "GameLogic/Module/ParkingPlaceBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The production queue also receives commands from AI and replay clients.
+#include "GameNetwork/GenOnline/GenOnlineProRulesGame.h"
+#endif
+#if defined(GENONLINE)
 #include "Common/LocalApiLive.h"
 #endif
 #include "GameLogic/Object.h"
@@ -228,6 +232,10 @@ ProductionUpdate::~ProductionUpdate()
 //-------------------------------------------------------------------------------------------------
 CanMakeType ProductionUpdate::canQueueUpgrade( const UpgradeTemplate *upgrade ) const
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Pro Rules reject banned research before it can consume funds.
+	if (GenOnlineProRules::upgradeBlocked(upgrade)) return CANMAKE_NO_PREREQ;
+#endif
 	if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries)
 		return CANMAKE_QUEUE_FULL;
 
@@ -263,6 +271,10 @@ CanMakeType ProductionUpdate::canQueueCreateUnit( const ThingTemplate *unitType 
 //-------------------------------------------------------------------------------------------------
 Bool ProductionUpdate::queueUpgrade( const UpgradeTemplate *upgrade )
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Pro Rules reject banned research before it can consume funds.
+	if (GenOnlineProRules::upgradeBlocked(upgrade)) return FALSE;
+#endif
 
 	// sanity
 	if( upgrade == nullptr )

@@ -104,6 +104,10 @@
 #include "GameLogic/VictoryConditions.h"
 
 #include "GameNetwork/GameInfo.h"
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Production limits are shared across faction variants.
+#include "GameNetwork/GenOnline/GenOnlineProRules.h"
+#endif
 
 
 //Grey for neutral.
@@ -2959,6 +2963,27 @@ static void countExisting( Object *obj, void *userData )
 // Make sure that building another of this unit/structure/object won't exceed MaxSimultaneousOfType()
 Bool Player::canBuildMoreOfType( const ThingTemplate *whatToBuild ) const
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The cap includes unfinished structures and excludes destroyed ones.
+	if (TheGameInfo && TheGameInfo->genOnlineProRules && whatToBuild)
+	{
+		const auto type = GenOnlineProRules::category(whatToBuild->getName().str());
+		const int cap = GenOnlineProRules::limit(TheGameInfo->genOnlineProRules, type);
+		if (cap == 0) return FALSE;
+		if (cap > 0)
+		{
+			struct Count { GenOnlineProRules::Category type; int total; } count{type, 0};
+			iterateObjects([](Object* obj, void* context)
+			{
+				auto& c = *static_cast<Count*>(context);
+				if (!obj->isEffectivelyDead() && obj->getTemplate() &&
+					GenOnlineProRules::category(obj->getTemplate()->getName().str()) == c.type)
+					++c.total;
+			}, &count);
+			if (count.total >= cap) return FALSE;
+		}
+	}
+#endif
   // make sure we're not maxed out for this type of unit.
   UnsignedInt maxSimultaneousOfType = whatToBuild->getMaxSimultaneousOfType();
   if (maxSimultaneousOfType != 0)

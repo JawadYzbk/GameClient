@@ -39,6 +39,10 @@
 #include "Common/Xfer.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/GameInfo.h"
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Replay decoding validates the same fields as the lobby.
+#include "GameNetwork/GenOnline/GenOnlineProRules.h"
+#endif
 #include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/GameSpy/StagingRoomGameInfo.h"
 #include "GameNetwork/LANAPI.h"						// for testing packet size
@@ -344,6 +348,8 @@ void GameInfo::reset()
 	m_preorderMask = 0;
 #if defined(GENONLINE)
 	m_slotCount = GENONLINE_RETAIL_SLOTS;
+	// GenOnline @feature JawadYzbk 13/12/2026 A new game starts without house rules.
+	genOnlineProRules = 0;
 #endif
 }
 
@@ -1099,6 +1105,13 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 	AsciiString genOnlineOptions;
 	genOnlineOptions.format("CH=%d;AO=%c;", game.getMaxCameraHeight(), game.getAllowObservers() ? 'Y' : 'N');
 	optionsString.concat(genOnlineOptions);
+// GenOnline @feature JawadYzbk 13/12/2026 The recorder saves the restrictions that affect simulation commands.
+	if (game.genOnlineProRules)
+	{
+		AsciiString rules;
+		rules.format("PR=%u;", game.genOnlineProRules);
+		optionsString.concat(rules);
+	}
 #endif
 
 	//add player info for each slot
@@ -1270,6 +1283,8 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 	Bool sawOldFactions = FALSE;
 #if defined(GENONLINE)
 	Int parsedSlots = 0;
+	// GenOnline @feature JawadYzbk 13/12/2026 Old replays have no Pro Rules field.
+	UnsignedInt proRules = 0;
 #endif
 
 	//DEBUG_LOG(("Saw options of %s", options.str()));
@@ -1363,6 +1378,15 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 			crc = atoi(val.str());
 			sawCRC = TRUE;
 		}
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The replay carries only the rules affecting simulation commands.
+		else if (key.compare("PR") == 0)
+		{
+			const unsigned long flags = strtoul(val.str(), nullptr, 10);
+			GenOnlineProRules::Rules decoded;
+			if (GenOnlineProRules::decode(flags, decoded)) proRules = flags;
+		}
+#endif
     else if (key.compare("SR") == 0 )
     {
       restriction = (UnsignedShort)atoi(val.str());
@@ -1779,6 +1803,8 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 			game->setSlot(i,newSlot[i]);
 #if defined(GENONLINE)
 		game->setSlotCount(parsedSlots);
+		// GenOnline @feature JawadYzbk 13/12/2026 Replays restore the original command restrictions.
+		game->genOnlineProRules = proRules;
 #endif
 
 		game->setMap(mapName);

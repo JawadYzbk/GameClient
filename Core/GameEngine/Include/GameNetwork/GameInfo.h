@@ -168,6 +168,8 @@ public:
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 28/11/2026 A game uses 8 or 12 of the MAX_SLOTS slots, the slots past its count stay closed.
 	Int getSlotCount() const { return m_slotCount; }
+	// GenOnline @feature JawadYzbk 13/12/2026 Replay commands use the same restrictions as the live match.
+	UnsignedInt genOnlineProRules = 0;
 	void setSlotCount( Int slots );
 #else
 	Int getSlotCount() const { return MAX_SLOTS; }

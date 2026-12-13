@@ -38,6 +38,10 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/SpecialPower.h"
 #include "Common/Upgrade.h"
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The command bar reflects the simulation restrictions.
+#include "GameNetwork/GenOnline/GenOnlineProRulesGame.h"
+#endif
 #include "Common/BuildAssistant.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
@@ -1134,6 +1138,11 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 				BuildableStatus bStatus = whatToBuild->getBuildable();
 				if (bStatus == BSTATUS_NO || (bStatus == BSTATUS_ONLY_BY_AI && obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER))
 					return COMMAND_HIDDEN;
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 A unit or structure the agreement bans hides like an unbuildable one.
+				if (GenOnlineProRules::buildBanned(whatToBuild))
+					return COMMAND_HIDDEN;
+#endif
 			}
 
 			// sanity, non dozer object
@@ -1189,6 +1198,11 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 				BuildableStatus bStatus = command->getThingTemplate()->getBuildable();
 				if (bStatus == BSTATUS_NO || (bStatus == BSTATUS_ONLY_BY_AI && obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER))
 					return COMMAND_HIDDEN;
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 A unit or structure the agreement bans hides like an unbuildable one.
+				if (GenOnlineProRules::buildBanned(command->getThingTemplate()))
+					return COMMAND_HIDDEN;
+#endif
 			}
 
 			if( queueMaxed )
@@ -1217,6 +1231,10 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 
 		case GUI_COMMAND_PLAYER_UPGRADE:
 		{
+#if defined(GENONLINE) && RTS_ZEROHOUR
+// GenOnline @feature JawadYzbk 13/12/2026 A banned research command has no effect in the production queue.
+			if (GenOnlineProRules::upgradeBlocked(command->getUpgradeTemplate())) return COMMAND_HIDDEN;
+#endif
 			if( queueMaxed )
 			{
 				return COMMAND_RESTRICTED;
@@ -1400,6 +1418,10 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 		case GUI_COMMAND_SPECIAL_POWER_CONSTRUCT:
 		case GUI_COMMAND_SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT:
 		{
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 The silo and its shortcut share the launch restriction.
+			if (GenOnlineProRules::launchBlocked(command->getSpecialPowerTemplate(), obj)) return COMMAND_HIDDEN;
+#endif
 			// sanity
 			DEBUG_ASSERTCRASH( command->getSpecialPowerTemplate() != nullptr,
 												 ("The special power in the command '%s' is null", command->getName().str()) );

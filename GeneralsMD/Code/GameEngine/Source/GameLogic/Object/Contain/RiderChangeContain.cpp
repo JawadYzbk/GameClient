@@ -33,6 +33,12 @@
 #define DEFINE_LOCOMOTORSET_NAMES //Gain access to TheLocomotorSetNames[]
 
 #include "Common/Player.h"
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 Rider swaps use the active match rules.
+#include "GameLogic/GameLogic.h"
+#include "GameNetwork/GameInfo.h"
+#include <string_view>
+#endif
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "Common/ThingFactory.h"
@@ -155,6 +161,13 @@ RiderChangeContain::~RiderChangeContain()
 */
 Bool RiderChangeContain::isValidContainerFor(const Object* rider, Bool checkCapacity) const
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 A terrorist can otherwise replace a legal rider after production.
+	if (TheGameInfo && TheGameInfo->genOnlineProRules && rider &&
+		std::string_view(getObject()->getTemplate()->getName().str()).ends_with("GLAVehicleCombatBike") &&
+		std::string_view(rider->getTemplate()->getName().str()).ends_with("GLAInfantryTerrorist"))
+		return FALSE;
+#endif
 	//Don't check capacity because our rider will kick the other rider out!
 	if( TransportContain::isValidContainerFor( rider, FALSE ) )
 	{
@@ -354,6 +367,32 @@ void RiderChangeContain::onRemoving( Object *rider )
 // ------------------------------------------------------------------------------------------------
 void RiderChangeContain::createPayload()
 {
+#if defined(GENONLINE)
+// GenOnline @feature JawadYzbk 13/12/2026 A bike built with a terrorist comes with the same general's rebel because a terrorist cannot ride it.
+	const TransportContainModuleData::InitialPayload& payload = getRiderChangeContainModuleData()->m_initialPayload;
+	constexpr std::string_view terrorist = "Terrorist";
+	ContainModuleInterface* contain = getObject()->getContain();
+	if (TheGameInfo && TheGameInfo->genOnlineProRules && contain &&
+		std::string_view(payload.name.str()).ends_with(std::string_view("GLAInfantryTerrorist")))
+	{
+		AsciiString rebelName = payload.name;
+		rebelName.truncateBy(static_cast<Int>(terrorist.size()));
+		rebelName.concat("Rebel");
+		const ThingTemplate* rebel = TheThingFactory->findTemplate(rebelName);
+		contain->enableLoadSounds(FALSE);
+		for (Int i = 0; rebel && i < payload.count; ++i)
+		{
+			Object* rider = TheThingFactory->newObject(rebel, getObject()->getControllingPlayer()->getDefaultTeam());
+			if (isValidContainerFor(rider, TRUE))
+				contain->addToContain(rider);
+			else
+				TheGameLogic->destroyObject(rider);
+		}
+		contain->enableLoadSounds(TRUE);
+		m_payloadCreated = TRUE;
+		return;
+	}
+#endif
 	// extend base class
 	TransportContain::createPayload();
 }
