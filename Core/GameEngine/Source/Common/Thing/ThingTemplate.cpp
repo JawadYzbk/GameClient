@@ -1580,7 +1580,10 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 {
 #if defined(GENONLINE)
 	// The build time is computed in base frames, so every logic frame rate truncates it like the base frame rate.
-	Int buildTime = ConvertFramesToBaseFramesReal(ConvertDurationFromSecsToFrames(getBuildTime()));
+	// GenOnline @feature JawadYzbk 13/12/2026 A production order names the base template, so only a map that defines the marker object reads its map.ini build time from the final override.
+	static const AsciiString s_mapBuildTimesMarker("GenOnlineMapBuildTimes");
+	const ThingTemplate* timed = TheThingFactory->findTemplate(s_mapBuildTimesMarker, FALSE) ? static_cast<const ThingTemplate*>(getFinalOverride()) : this;
+	Int buildTime = ConvertFramesToBaseFramesReal(ConvertDurationFromSecsToFrames(timed->getBuildTime()));
 #else
 	Int buildTime = getBuildTime() * LOGICFRAMES_PER_SECOND;
 #endif
