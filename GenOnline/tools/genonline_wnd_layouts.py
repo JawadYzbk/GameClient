@@ -160,6 +160,7 @@ ZERO_HOUR_DATA = DATA / "zerohour"
 # rects, images and callbacks in Zero Hour and Generals. Every other layout is a Zero Hour retail layout or a GenOnline copy of
 # a retail layout that differs between the games, so it belongs to the Zero Hour folder and has a Generals version.
 CORE_LAYOUTS = {
+    "GenOnlineProRules.wnd",
     "GenOnlineRCMessageMenu.wnd", "GenOnlineRCRemoveMenu.wnd", "GenOnlineRCReportMenu.wnd", "GenOnlineSanctionDialog.wnd", "GenOnlineMyReportsDialog.wnd", "MainMenuVersion.wnd", "ProxyLogin.wnd",
     "GenOnlineMapSelectMenu.wnd",
     "GenOnlineCustomLobby.wnd",
@@ -496,6 +497,8 @@ SETUP_ADDED_WINDOWS = {
         *(("Button" + kind + str(i), "ButtonEmote", "ENABLED+HIDDEN+NOFOCUS", [])
           for i in range(8) for kind in ("Kick", "Ban")),
         MAP_SYMBOLS_WINDOW,
+        ("ButtonProRules", "ButtonSelectMap", "ENABLED+IMAGE",
+         [(TOOLTIP_LINE_RE, ""), (r'^[ \t]*TEXT[ \t]*=[ \t]*"[^"]*";\r?\n', "")]),
         # the Edit button of the Game panel header, its text is set by the menu code
         ("ButtonEditLobby", "ButtonSelectMap", "ENABLED+IMAGE",
          [(TOOLTIP_LINE_RE, ""), (r'^[ \t]*TEXT[ \t]*=[ \t]*"[^"]*";\r?\n', ""),

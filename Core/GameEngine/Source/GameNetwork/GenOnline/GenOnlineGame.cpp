@@ -92,6 +92,7 @@ void GenOnlineGame::SyncWithLobby(LobbyEntry& lobby)
 
 	// superweapon
 	setSuperweaponRestriction(lobby.limit_superweapons);
+	genOnlineProRules = lobby.lobby_type == ELobbyType::CustomGame ? GenOnlineProRules::matchFlags(lobby.proRules) : 0;
 
 	// vanilla teams
 	setOldFactionsOnly(lobby.vanilla_teams);
@@ -362,6 +363,7 @@ void GenOnlineGame::launchGame(void)
 	//TheWritableGlobalData->m_networkPlayerTimeoutTime = 60000;
 	//TheWritableGlobalData->m_networkDisconnectScreenNotifyTime = 2500;
 
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Pro Rules] Starting with flags %u", genOnlineProRules);
 	setGameInProgress(TRUE);
 
 	// Set up the game network

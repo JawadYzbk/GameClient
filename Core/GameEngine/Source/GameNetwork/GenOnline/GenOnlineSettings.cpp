@@ -66,6 +66,7 @@
 #define SETTINGS_KEY_LOBBY "lobby"
 #define SETTINGS_KEY_LOBBY_LAYOUT "layout"
 #define SETTINGS_KEY_LOBBY_FILTERS "filters"
+#define SETTINGS_KEY_LOBBY_PRO_RULES "pro_rules"
 
 #define SETTINGS_KEY_DEBUG "debug"
 #define SETTINGS_KEY_STATS "stats"
@@ -575,6 +576,19 @@ void GenOnlineSettings::Load(void)
 				{
 					m_Lobby_Filter = GenOnlineLobbyFilter::FromJson(lobbySettings[SETTINGS_KEY_LOBBY_FILTERS]);
 				}
+				if (lobbySettings.contains(SETTINGS_KEY_LOBBY_PRO_RULES) && lobbySettings[SETTINGS_KEY_LOBBY_PRO_RULES].is_object())
+				{
+					const nlohmann::json& proRules = lobbySettings[SETTINGS_KEY_LOBBY_PRO_RULES];
+					GenOnlineProRules::Rules rules = GenOnlineProRules::defaults(proRules.value("preset", std::string()) == "twilight"
+						? GenOnlineProRules::Preset::Twilight : GenOnlineProRules::Preset::Defcon);
+					rules.enabled = proRules.value("enabled", false);
+					rules.particle = proRules.value("particle", rules.particle);
+					rules.stealth = proRules.value("stealth", rules.stealth);
+					rules.neutron = proRules.value("neutron", rules.neutron);
+					rules.demo = proRules.value("demo", rules.demo);
+					m_Lobby_ProRules = rules;
+					m_Lobby_HasProRules = true;
+				}
 			}
 
             if (jsonSettings.contains(SETTINGS_KEY_SOCIAL))
@@ -720,6 +734,8 @@ void GenOnlineSettings::Load(void)
         m_Social_ConversationSort = 0;
 		m_Lobby_Layout.clear();
 		m_Lobby_Filter = GenOnlineLobbyFilter();
+		m_Lobby_HasProRules = false;
+		m_Lobby_ProRules = GenOnlineProRules::Rules();
 
 		m_Camera_RotateFactor = GenOnlineClientOptions::CameraFactorDefault;
 		m_Camera_PitchFactor = GenOnlineClientOptions::CameraFactorDefault;
@@ -803,6 +819,17 @@ void GenOnlineSettings::Lobby_SetFilter(const GenOnlineLobbyFilter& filter)
 		return;
 	}
 	m_Lobby_Filter = filter;
+	Save();
+}
+
+void GenOnlineSettings::Lobby_SetProRules(const GenOnlineProRules::Rules& rules)
+{
+	if (m_Lobby_HasProRules && rules == m_Lobby_ProRules)
+	{
+		return;
+	}
+	m_Lobby_ProRules = rules;
+	m_Lobby_HasProRules = true;
 	Save();
 }
 
@@ -1025,6 +1052,16 @@ bool GenOnlineSettings::Save()
 	if (m_Lobby_Filter.ActiveCount() > 0)
 	{
 		root[SETTINGS_KEY_LOBBY][SETTINGS_KEY_LOBBY_FILTERS] = m_Lobby_Filter.ToJson();
+	}
+	if (m_Lobby_HasProRules)
+	{
+		root[SETTINGS_KEY_LOBBY][SETTINGS_KEY_LOBBY_PRO_RULES] = {
+			{"enabled", m_Lobby_ProRules.enabled},
+			{"preset", m_Lobby_ProRules.preset == GenOnlineProRules::Preset::Twilight ? "twilight" : "defcon"},
+			{"particle", m_Lobby_ProRules.particle},
+			{"stealth", m_Lobby_ProRules.stealth},
+			{"neutron", m_Lobby_ProRules.neutron},
+			{"demo", m_Lobby_ProRules.demo} };
 	}
 	if (m_Camera_DefaultView.saved)
 	{

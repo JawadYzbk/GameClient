@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GenOnlineInclude.h"
+#include "GenOnlineProRules.h"
 #include "GameNetwork/GenOnline/GenOnlineMapSuggestionLimit.h"
 #include "GenOnlineRoomsInterface.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeLobbyStart.h"
@@ -86,6 +87,7 @@ struct LobbyEntry
 	int64_t owner = -1;
 	std::string name;
 	std::string map_name;
+	GenOnlineProRules::Rules proRules;
 	std::string map_path;
 	bool map_official = false;
 	int current_players = 0;
@@ -356,6 +358,9 @@ public:
 	}
 
 
+	void SetProRules(const GenOnlineProRules::Rules& rules);
+	void ReceiveProRules(int64_t sender, const uint8_t* data, size_t size);
+	bool ProRulesReady();
 	bool AreLocalLobbyPeersConnected();
 	bool HasFailedLobbyPeers();
 	int RetryFailedLobbyPeers();
@@ -688,6 +693,8 @@ private:
 
 	std::function<void(EJoinLobbyResult)> m_callbackJoinedLobby = nullptr;
 
+	void PublishProRules();
+	uint32_t m_proRulesRevision = 0;
 	LobbyEntry m_CurrentLobby;
 
 	std::string m_strTURNUsername = "";

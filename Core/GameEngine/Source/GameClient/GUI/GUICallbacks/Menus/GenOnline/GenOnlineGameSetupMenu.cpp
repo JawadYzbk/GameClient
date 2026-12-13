@@ -31,6 +31,7 @@
 
 #include "GameClient/GenOnlineChatWrap.h"
 #include "GameClient/GenOnlineMenus.h"
+#include "GameClient/GenOnlineProRulesDialog.h"
 #include "GameClient/GenOnlineMiniProfile.h"
 #include "GameClient/GenOnlineUserSection.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
@@ -1389,6 +1390,7 @@ static Bool WOLLobbyReadyToStart(void)
 	}
 
 	std::vector<NetworkMesh::LobbyStartBlocker> blockers;
+	if (!pLobbyInterface->ProRulesReady()) return FALSE;
 	pMesh->GetLobbyStartBlockers(blockers);
 	for (const NetworkMesh::LobbyStartBlocker& blocker : blockers)
 	{
@@ -1620,6 +1622,7 @@ static void StartPressed()
 static Bool syncingOptions = FALSE;
 
 static GameWindow *buttonEditLobby = nullptr;
+static GameWindow *buttonProRules = nullptr;
 static GameWindow *staticTextGameName = nullptr;
 // The observer setting the army lists were last filled for, or -1 before the first fill.
 static Int s_armyListsObservers = -1;
@@ -1629,6 +1632,7 @@ struct LobbySettingsSeen
 	Bool valid;
 	UnsignedInt startingCash;
 	Bool limitSuperweapons;
+	GenOnlineProRules::Rules proRules;
 	Bool limitArmies;
 	Bool allowObservers;
 	Int cameraHeight;
@@ -1795,6 +1799,7 @@ static void noticeSettingChanges(GenOnlineGame *theGame, GenOnlineLobbyInterface
 	now.limitArmies = theGame->oldFactionsOnly();
 	now.allowObservers = theGame->getAllowObservers();
 	now.cameraHeight = currentCameraHeight();
+	now.proRules = lobby->GetCurrentLobby().proRules;
 	const LobbySettingsSeen before = s_settingsSeen;
 	s_settingsSeen = now;
 	if (!before.valid || lobby->IsHost() || GenOnlineListboxGameSetupChat == nullptr)
@@ -1806,6 +1811,12 @@ static void noticeSettingChanges(GenOnlineGame *theGame, GenOnlineLobbyInterface
 		UnicodeString text;
 		text.format(TheGameText->fetchOrSubstitute("GO:StartingCashChanged", L"Starting cash: The host set it to $%u."), now.startingCash);
 		addSettingNotice(text);
+	}
+	if (now.proRules != before.proRules)
+	{
+		addSettingNotice(UnicodeString(now.proRules.enabled
+			? L"Pro Rules changed. Open Pro Rules to review the host's choices."
+			: L"Pro Rules are off."));
 	}
 	if (now.limitSuperweapons != before.limitSuperweapons)
 	{
@@ -1915,6 +1926,7 @@ static void initCameraHeight()
 		return TheWindowManager->winGetWindowFromId(parentWOLGameSetup, TheNameKeyGenerator->nameToKey(full));
 	};
 	buttonEditLobby = find("ButtonEditLobby");
+	buttonProRules = find("ButtonProRules");
 	cameraHeightLabel = find("MaxCameraHeightLabel");
 	textEntryCameraHeight = find("TextEntryMaxCameraHeight");
 	checkBoxAllowObservers = find("CheckBoxAllowObservers");
@@ -2965,6 +2977,7 @@ void GenOnlineDeinitGameGadgets()
 	listboxInfo = nullptr;
 	iconCellShield = nullptr;
 	buttonEditLobby = nullptr;
+	buttonProRules = nullptr;
 	staticTextGameName = nullptr;
 	s_armyListsObservers = -1;
 	s_settingsSeen.valid = FALSE;
@@ -3513,6 +3526,7 @@ static void shutdownComplete( WindowLayout *layout )
 //-------------------------------------------------------------------------------------------------
 void GenOnlineGameSetupMenuShutdown( WindowLayout *layout, void *userData )
 {
+	GenOnlineProRules::close();
 	GenOnlineUserSectionHide();
 	s_gameSetupMenuOpen = FALSE;
 	GenOnlineCloseRightClickMenus();
@@ -3665,7 +3679,8 @@ static void UpdateStartControls()
 	const bool accepted = !isHost && localSlot != nullptr && localSlot->isAccepted();
 	const UnicodeString readyLabel = isHost ? TheGameText->fetch("GUI:Start")
 		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"UNACCEPT") : TheGameText->fetch("GUI:Accept");
-	const UnicodeString startLabel = failed ? UnicodeString(L"RETRY CONNECTIONS")
+	const bool waitingForRules = isHost && connected && !lobby->ProRulesReady();
+	const UnicodeString startLabel = waitingForRules ? UnicodeString(L"SYNCING RULES...") : failed ? UnicodeString(L"RETRY CONNECTIONS")
 		: !peersConnected ? UnicodeString(L"CONNECTING...")
 		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS...") : readyLabel;
 	// Each text change builds new glyph surfaces that a button never releases, so the label is only set when it differs.
@@ -3703,7 +3718,7 @@ static void UpdateStartControls()
 				waiting.push_back(slot->getName().str());
 		}
 		s_startWaitingText.set(GenOnlineLinkHealth::WaitingForText(waiting).c_str());
-		buttonStart->winEnable(waiting.empty());
+		buttonStart->winEnable(waiting.empty() && !waitingForRules);
 	}
 	else
 	{
@@ -3755,6 +3770,7 @@ static void UpdateStartControls()
 		checkBoxAllowObservers->winEnable(canChangeSettings && settingsOpen);
 	}
 	updateCameraHeightEnables(canChangeSettings && settingsOpen);
+	GenOnlineProRules::refresh(buttonProRules, *lobby);
 	if (buttonEditLobby != nullptr)
 	{
 		buttonEditLobby->winHide(!canChangeSettings);
@@ -4446,6 +4462,11 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 				Int controlID = control->winGetWindowId();
 				static int buttonCommunicatorID = NAMEKEY("GameSpyGameOptionsMenu.wnd:ButtonCommunicator");
 
+				if (control == buttonProRules)
+				{
+					GenOnlineProRules::open();
+					break;
+				}
 				if (control == buttonEditLobby)
 				{
 					GenOnlineOpenEditLobbyPopup();

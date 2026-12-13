@@ -918,6 +918,7 @@ void GenOnlineLobbyInterface::Tick()
 	{
 		m_pLobbyMesh->Flush();
 		m_pLobbyMesh->Tick();
+		PublishProRules();
 	}
 
 	// stays pending until a menu has registered to handle it
@@ -1031,6 +1032,19 @@ void GenOnlineLobbyInterface::ApplyLobbyUpdate(LobbyEntry lobbyEntry, const std:
 	m_CurrentMatchID = lobbyEntry.match_id;
 
 	lobbyEntry.map_path = GameMapPath(lobbyEntry.map_path, lobbyEntry.map_official);
+	// The hub owns map selection but only the host and the peers know the agreed rules.
+	if (lobbyEntry.lobby_type == ELobbyType::CustomGame && lobbyEntry.lobbyID == m_CurrentLobby.lobbyID &&
+		strcasecmp(lobbyEntry.map_path.c_str(), m_CurrentLobby.map_path.c_str()) == 0)
+	{
+		lobbyEntry.proRules = m_CurrentLobby.proRules;
+		if (lobbyEntry.owner != m_CurrentLobby.owner && lobbyEntry.proRules.enabled)
+			++m_proRulesRevision;
+	}
+	else
+	{
+		if (lobbyEntry.lobbyID != m_CurrentLobby.lobbyID) m_proRulesRevision = 0;
+		else if (m_proRulesRevision) ++m_proRulesRevision;
+	}
 
 	// did the map change? cache that we need to reset and transmit our ready state
 	bool bNeedsHasMapUpdate = false;
@@ -1406,6 +1420,106 @@ bool GenOnlineLobbyInterface::JoinLobby(LobbyEntry lobbyInfo, std::string strPas
 				});
 		});
 
+	return true;
+}
+
+void GenOnlineLobbyInterface::SetProRules(const GenOnlineProRules::Rules& rules)
+{
+	if (!IsInLobby() || !CanChangeLobbySettings() || !TheGenOnlineGame ||
+		TheGenOnlineGame->GetStartPhase() != EStartPhase::Idle || TheGenOnlineGame->isGameInProgress()) return;
+	m_CurrentLobby.proRules = rules.enabled ? rules : GenOnlineProRules::Rules{};
+	TheGenOnlineGame->genOnlineProRules = GenOnlineProRules::matchFlags(m_CurrentLobby.proRules);
+	++m_proRulesRevision;
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Pro Rules] Host applied %u", TheGenOnlineGame->genOnlineProRules);
+	PublishProRules();
+}
+
+namespace
+{
+struct ProRulesFrame
+{
+	uint64_t lobby;
+	uint32_t map;
+	uint32_t revision;
+	uint32_t flags;
+	uint32_t acknowledgement;
+};
+static_assert(sizeof(ProRulesFrame) == 24);
+
+// A guest that has not downloaded the map yet has no map CRC, and the user map folder differs per player, so the map file name identifies the map.
+uint32_t proRulesMapKey(const std::string& path)
+{
+	const size_t slash = path.find_last_of("\\/");
+	uint32_t hash = 2166136261u;
+	for (size_t i = slash == std::string::npos ? 0 : slash + 1; i < path.size(); ++i)
+	{
+		const char c = path[i];
+		hash = (hash ^ uint8_t(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c)) * 16777619u;
+	}
+	return hash;
+}
+
+void sendProRules(PlayerConnection& link, const ProRulesFrame& frame)
+{
+	uint8_t packet[1 + sizeof(frame)] = {static_cast<uint8_t>(ENetworkChannel::NETWORK_CHANNEL_PRO_RULES)};
+	memcpy(packet + 1, &frame, sizeof(frame));
+	link.SendFramed(packet, sizeof(packet), k_nSteamNetworkingSend_ReliableNoNagle);
+}
+}
+
+void GenOnlineLobbyInterface::PublishProRules()
+{
+	if (!m_proRulesRevision || !m_pLobbyMesh || !TheGenOnlineGame || TheGenOnlineGame->isGameInProgress() ||
+		!IsInLobby() || !CanChangeLobbySettings()) return;
+	const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+		std::chrono::steady_clock::now().time_since_epoch()).count();
+	for (const auto& member : m_CurrentLobby.members)
+	{
+		if (!member.IsHuman() || member.user_id == m_CurrentLobby.owner) continue;
+		auto* link = m_pLobbyMesh->GetConnectionForUser(member.user_id);
+		if (!link || !link->CanSend() || link->proRulesAck == m_proRulesRevision) continue;
+		if (link->proRulesRevision == m_proRulesRevision && now - link->proRulesSentMs < 1000) continue;
+		link->proRulesRevision = m_proRulesRevision;
+		link->proRulesSentMs = now;
+		sendProRules(*link, {uint64_t(m_CurrentLobby.lobbyID), proRulesMapKey(m_CurrentLobby.map_path),
+			m_proRulesRevision, GenOnlineProRules::matchFlags(m_CurrentLobby.proRules), 0});
+	}
+}
+
+void GenOnlineLobbyInterface::ReceiveProRules(int64_t sender, const uint8_t* data, size_t size)
+{
+	if (size != sizeof(ProRulesFrame) || !m_pLobbyMesh || !TheGenOnlineGame || TheGenOnlineGame->isGameInProgress() ||
+		!IsInLobby() || m_CurrentLobby.lobby_type != ELobbyType::CustomGame) return;
+	ProRulesFrame frame;
+	memcpy(&frame, data, size);
+	if (frame.lobby != uint64_t(m_CurrentLobby.lobbyID) || !frame.revision ||
+		frame.map != proRulesMapKey(m_CurrentLobby.map_path)) return;
+	auto* link = m_pLobbyMesh->GetConnectionForUser(sender);
+	if (!link) return;
+	if (IsHost())
+	{
+		if (frame.acknowledgement == 1 && frame.revision == m_proRulesRevision &&
+			frame.flags == GenOnlineProRules::matchFlags(m_CurrentLobby.proRules))
+			link->proRulesAck = frame.revision;
+		return;
+	}
+	if (sender != m_CurrentLobby.owner || frame.acknowledgement || frame.revision < m_proRulesRevision ||
+		!GenOnlineProRules::decode(frame.flags, m_CurrentLobby.proRules)) return;
+	m_proRulesRevision = frame.revision;
+	TheGenOnlineGame->genOnlineProRules = frame.flags;
+	frame.acknowledgement = 1;
+	sendProRules(*link, frame);
+}
+
+bool GenOnlineLobbyInterface::ProRulesReady()
+{
+	if (!m_proRulesRevision || !IsHost()) return true;
+	for (const auto& member : m_CurrentLobby.members)
+	{
+		if (!member.IsHuman() || member.user_id == m_CurrentLobby.owner) continue;
+		auto* link = m_pLobbyMesh ? m_pLobbyMesh->GetConnectionForUser(member.user_id) : nullptr;
+		if (!link || link->proRulesAck != m_proRulesRevision) return false;
+	}
 	return true;
 }
 

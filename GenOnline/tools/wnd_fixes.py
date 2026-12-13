@@ -33,6 +33,7 @@ def _setup_rects(zero_hour=True):
         p + "ListboxChatWindowGameSpyGameSetup": (47, 111 + SETUP_ROWS * 20, 531, 480),
         p + "TextEntryChat": (47, 486, 497, 511),
         p + "ButtonEmote": (501, 486, 531, 511),
+        p + "ButtonProRules": (306, 517, 494, 553),
         p + "ButtonStart": (47, 517, 219, 553),
         p + "ButtonBack": (581, 517, 753, 553),
         p + "StaticTextMapPreview": (545, 89, 745, 109),

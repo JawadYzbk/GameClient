@@ -2595,6 +2595,13 @@ void PlayerConnection::DispatchLiteFrame(const uint8_t* data, size_t len, int64_
 		return;
 	}
 
+	if (data[0] == static_cast<uint8_t>(ENetworkChannel::NETWORK_CHANNEL_PRO_RULES))
+	{
+		auto* lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+		if (lobby) lobby->ReceiveProRules(m_userID, data + 1, len - 1);
+		return;
+	}
+
 	if (!DispatchControlFrame(static_cast<ENetworkChannel>(data[0]), data + sizeof(ENetworkChannel), len - sizeof(ENetworkChannel), arrivalMs))
 	{
 		// not an AC packet, we dont care
@@ -3053,6 +3060,7 @@ void PlayerConnection::UpdateState(EConnectionState newState, NetworkMesh* pOwni
 	if (newState == EConnectionState::CONNECTED_DIRECT && m_State != EConnectionState::CONNECTED_DIRECT)
 	{
 		m_connectedSinceTime = std::chrono::steady_clock::now();
+		proRulesAck = proRulesRevision = 0;
 		m_connectedMs = NowSteadyMs();
 
 		m_rating = ConnectionRating::State();

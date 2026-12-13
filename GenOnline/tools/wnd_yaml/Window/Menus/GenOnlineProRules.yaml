@@ -1,0 +1,65 @@
+# The Pro Rules dialog of a custom lobby, compiled by GenOnline/tools/wnd_yaml.py. GenOnlineProRulesDialog.cpp fills in
+# every text and hides the options in Generals, which has none.
+layout_block: {init: "[None]", update: "[None]", shutdown: "[None]"}
+tokens: {button_h: 30, control_inset: 4, control_h: 19, preset_label: 70}
+components:
+  # the check boxes of the game setup screen, so Pro Rules look like Limit Superweapons
+  toggle:
+    extends: checkbox
+    params: {header: "GOTextEntry"}
+    place: {left: control_inset, right: control_inset, w: fill, h: control_h}
+  option:
+    extends: button
+    params: {font: "Arial", font_size: 10, header: "GOButtonSmall"}
+    place: {w: fill, h: 28}
+  note:
+    extends: statictext
+    place: {w: fill, h: 21}
+  heading:
+    extends: statictext
+    params: {bold: 1, text_color: "255 195 55 255"}
+    place: {w: fill, h: 21}
+windows:
+  - component: frame
+    name: Root
+    rect: [135, 106, 665, 495]
+    params: {fill: "4 7 21 252"}
+    column:
+      pad: 14
+      gap: 5
+      items:
+        - {component: heading, name: Title, params: {centered: 1}}
+        - {component: note, name: Subtitle, params: {centered: 1}}
+        - {component: line, name: LineTop}
+        - {component: toggle, name: Enabled}
+        - {component: note, name: Status}
+        - {component: line, name: LineCore}
+        - {component: heading, name: CoreTitle}
+        - {component: note, name: Core1}
+        - {component: note, name: Core2}
+        - {component: line, name: LineOptions}
+        - {component: heading, name: OptionsTitle}
+        - grid:
+            columns: [preset_label, fill, fill]
+            col_gap: 6
+            items:
+              - {component: note, name: PresetTitle}
+              - {component: toggle, name: PresetDefcon}
+              - {component: toggle, name: PresetTwilight}
+        - grid:
+            columns: [fill, fill]
+            col_gap: 6
+            row_gap: 6
+            items:
+              - {component: toggle, name: Particle}
+              - {component: toggle, name: Stealth}
+              - {component: toggle, name: Neutron}
+              - {component: toggle, name: Demo}
+        - {component: line, name: LineSaved}
+        - {component: note, name: Saved}
+        - row:
+            h: button_h
+            gap: 6
+            items:
+              - {component: option, name: Cancel, h: button_h}
+              - {component: option, name: Apply, h: button_h}

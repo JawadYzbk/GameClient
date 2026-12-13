@@ -132,6 +132,9 @@ public:
 	PacketFeedback m_feedback;
 	size_t ConsumeEnvelope(const uint8_t* data, size_t len);	///< envelope size, 0 if malformed
 	int64_t m_lastPacketMs = 0;	///< steady_clock ms of the last enveloped packet, 0 before the first
+	uint32_t proRulesAck = 0;
+	uint32_t proRulesRevision = 0;
+	int64_t proRulesSentMs = 0;
 	int64_t m_connectedMs = 0;	///< steady_clock ms of the last change to connected
 	bool m_receivedGamePackets = false;	///< A game packet of the peer arrived on this link.
 	MeshReconnectPolicy::MatchSilenceTrigger m_silenceTrigger;

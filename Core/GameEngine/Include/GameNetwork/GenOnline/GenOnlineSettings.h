@@ -8,6 +8,7 @@
 #include "GameNetwork/GenOnline/GenOnlineClientOptions.h"
 #include "GameNetwork/GenOnline/GenOnlinePluginRoles.h"
 #include "GameNetwork/GenOnline/GenOnlineLobbyFilter.h"
+#include "GameNetwork/GenOnline/GenOnlineProRules.h"
 
 class GenOnlineSettings
 {
@@ -130,6 +131,10 @@ public:
 	// The Filters menu toggles over the custom game list.
 	const GenOnlineLobbyFilter& Lobby_Filter() const { return m_Lobby_Filter; }
 	void Lobby_SetFilter(const GenOnlineLobbyFilter& filter);
+	// The Pro Rules the player last applied as host, which the next lobby they host starts with.
+	bool Lobby_HasProRules() const { return m_Lobby_HasProRules; }
+	const GenOnlineProRules::Rules& Lobby_ProRules() const { return m_Lobby_ProRules; }
+	void Lobby_SetProRules(const GenOnlineProRules::Rules& rules);
 
 
 	// Debug mode turns on verbose logs and full crash dumps.
@@ -249,6 +254,8 @@ private:
 	int m_Social_ConversationSort = 0;
 	std::string m_Lobby_Layout;
 	GenOnlineLobbyFilter m_Lobby_Filter;
+	bool m_Lobby_HasProRules = false;
+	GenOnlineProRules::Rules m_Lobby_ProRules;
 
 	std::set<std::string> m_Maps_Favourites;
 
